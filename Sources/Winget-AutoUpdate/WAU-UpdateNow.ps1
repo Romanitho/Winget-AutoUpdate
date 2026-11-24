@@ -98,13 +98,16 @@ $machineApps = @($pendingData.Apps | Where-Object { $_.Scope -ne 'user' })
 $userApps    = @($pendingData.Apps | Where-Object { $_.Scope -eq 'user' })
 
 if ($machineApps.Count -gt 0) {
+    if ($WAUConfig.WAU_MinimumUpdateAgeDays) {
+        $machineApps = @(Select-WAUCurrentQueuedApp $machineApps $Script:WingetSourceCustom)
+    }
     Write-ToLog "$($machineApps.Count) machine-scoped apps to update"
     foreach ($app in $machineApps) {
         Write-ToLog "-> $($app.Name) : $($app.Version) -> $($app.AvailableVersion)"
 
         Update-App $app -src $Script:WingetSourceCustom
 
-        if (Confirm-Installation $app.Id $app.AvailableVersion $Script:WingetSourceCustom) {
+        if (Confirm-Installation $app.Id $app.AvailableVersion $Script:WingetSourceCustom -MatchRelease:([bool]$WAUConfig.WAU_MinimumUpdateAgeDays)) {
             $AppRegPath = Join-Path $DeadlineRegBase $app.Id
             if (Test-Path $AppRegPath) {
                 Remove-Item -Path $AppRegPath -Recurse -Force -ErrorAction SilentlyContinue
